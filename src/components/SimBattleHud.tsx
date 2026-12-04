@@ -1,0 +1,288 @@
+import type { CSSProperties } from 'react';
+import { useI18n } from '../i18n';
+import { Die } from './BattleModal';
+import { IconCrown, IconDice, IconSwords } from './Icons';
+
+export type SimPhase =
+  | 'idle'
+  | 'select'
+  | 'target'
+  | 'roll'
+  | 'merge'
+  | 'paused'
+  | 'done';
+
+export type SimSide = {
+  name: string;
+  color: string;
+  munis: number;
+  population: number;
+};
+
+export type SimBattleView = {
+  attacker: SimSide;
+  defender: SimSide;
+  aDice: number[];
+  dDice: number[];
+  aSum: number;
+  dSum: number;
+  aMultiplier: number;
+  dMultiplier: number;
+  aFinal: number;
+  dFinal: number;
+  winnerName: string;
+  loserName: string;
+  gained: number;
+  won: boolean;
+  toName: string;
+  comarca: string;
+  decisive?: boolean;
+  attackerDiceCount?: number;
+  defenderDiceCount?: number;
+  attackerExtra?: boolean;
+  defenderExtra?: boolean;
+};
+
+function droppedIndex(dice: number[]): number {
+  if (dice.length <= 3) return -1;
+  let min = dice[0];
+  let index = 0;
+  for (let i = 1; i < dice.length; i++) {
+    if (dice[i] < min) {
+      min = dice[i];
+      index = i;
+    }
+  }
+  return index;
+}
+
+function rollOrder(battle: SimBattleView, tieBreakVisible: boolean): Array<'a' | 'd'> {
+  const order: Array<'a' | 'd'> = [];
+  const aBase = battle.attackerDiceCount ?? 3 + Number(battle.attackerExtra);
+  const dBase = battle.defenderDiceCount ?? 3 + Number(battle.defenderExtra);
+  const aCount = tieBreakVisible ? battle.aDice.length : aBase;
+  const dCount = tieBreakVisible ? battle.dDice.length : dBase;
+  for (let i = 0; i < Math.max(aBase, dBase); i++) {
+    if (i < aBase) order.push('a');
+    if (i < dBase) order.push('d');
+  }
+  if (tieBreakVisible) {
+    const aTieCount = aCount - aBase;
+    const dTieCount = dCount - dBase;
+    for (let i = 0; i < Math.max(aTieCount, dTieCount); i++) {
+      if (i < aTieCount) order.push('a');
+      if (i < dTieCount) order.push('d');
+    }
+  }
+  return order;
+}
+
+export function SimBattleHud({
+  phase,
+  cycleName,
+  battle,
+  revealed,
+  rollingTick,
+  rollingComplete,
+  settlingLastDie,
+  resultReady,
+  turnNumber,
+  turnBattle,
+  candidateCount,
+  tieBreakVisible,
+}: {
+  phase: SimPhase;
+  cycleName: string | null;
+  battle: SimBattleView | null;
+  revealed: number;
+  rollingTick: number;
+  rollingComplete: boolean;
+  settlingLastDie: boolean;
+  resultReady: boolean;
+  turnNumber: number;
+  turnBattle: number;
+  candidateCount: number;
+  tieBreakVisible: boolean;
+}) {
+  const { t, fmtNum, fmtMult } = useI18n();
+
+  const visible =
+    phase === 'select' ||
+    phase === 'target' ||
+    (battle && (phase === 'roll' || phase === 'merge'));
+  if (!visible) return null;
+
+  const label =
+    phase === 'select'
+      ? t('simPhaseSelect')
+      : phase === 'target'
+        ? t('simPhaseTarget')
+        : phase === 'merge'
+          ? t('simPhaseMerge')
+          : t('simPhaseRoll');
+
+  const baseCountA = battle?.attackerDiceCount ?? 3;
+  const baseCountD = battle?.defenderDiceCount ?? 3;
+  const shownA = Math.min(revealed, tieBreakVisible ? (battle?.aDice.length ?? 0) : baseCountA);
+  const shownD = Math.min(revealed, tieBreakVisible ? (battle?.dDice.length ?? 0) : baseCountD);
+  const activeDieIndex = rollingComplete ? -1 : revealed - 1;
+  const shownBaseResults = Boolean(battle && shownA >= baseCountA && shownD >= baseCountD);
+  const hasTieBreak = Boolean(battle && battle.aFinal === battle.dFinal);
+  const shownAllDice = Boolean(battle && shownA >= (tieBreakVisible ? battle.aDice.length : baseCountA) && shownD >= (tieBreakVisible ? battle.dDice.length : baseCountD));
+  const done = Boolean(battle && resultReady && shownBaseResults && shownAllDice && (!hasTieBreak || tieBreakVisible));
+  const showDuelTotal = done || Boolean(hasTieBreak && resultReady && shownBaseResults && !tieBreakVisible);
+  const totalA = battle?.aFinal ?? 0;
+  const totalD = battle?.dFinal ?? 0;
+
+  const dice = (side: 'a' | 'd', values: number[], otherValues: number[], shown: number, complete: boolean, hasExtra: boolean, baseCount: number) => {
+    const initialDiceCount = 3 + Number(hasExtra);
+    const initialRoll = values.slice(0, initialDiceCount);
+    const visibleValues = tieBreakVisible ? values : values.slice(0, baseCount);
+    return (
+    <div className="sim-hud-dice">
+      {visibleValues.map((value, index) => {
+        const isSettling = settlingLastDie && activeDieIndex === index;
+        const isRolling = phase === 'roll' && !rollingComplete && !isSettling && activeDieIndex === index;
+        const otherValue = otherValues[index];
+        const outcome: 'high' | 'tie' | 'low' | undefined =
+          !isRolling && index < shownA && index < shownD && otherValue !== undefined
+            ? value > otherValue
+              ? 'high'
+              : value < otherValue
+                ? 'low'
+                : 'tie'
+            : undefined;
+        return index < shown ? (
+          <Die
+            key={index}
+            value={
+              isRolling
+                ? ((rollingTick + index * 3 + (side === 'd' ? 2 : 0)) % 6) + 1
+              : value
+            }
+            extra={hasExtra && index === 3}
+            tieBreak={index >= initialDiceCount}
+            dropped={complete && index < initialDiceCount && droppedIndex(initialRoll) === index}
+            rolling={isRolling}
+            settling={isSettling}
+            outcome={outcome}
+          />
+        ) : (
+          <span key={index} className="die pending" aria-hidden="true">
+            ?
+          </span>
+        );
+      })}
+    </div>
+    );
+  };
+
+  return (
+    <section className={`sim-battle-hud phase-${phase}${battle?.decisive ? ' decisive' : ''}`}>
+      <div className="sim-hud-head">
+        <span className="sim-hud-phase">
+          <IconDice size={17} />
+          {label}
+        </span>
+        <span className="sim-hud-battle">
+          {t('simBattleProgressHud', { turn: fmtNum(turnNumber), n: fmtNum(turnBattle) })}
+        </span>
+      </div>
+      {battle?.decisive && (
+        <div className="sim-decisive-badge"><IconSwords size={18} />{t('simDecisive')}</div>
+      )}
+
+      {(phase === 'select' || phase === 'target') && (
+        <div className="sim-hud-pick">
+          <span className="sim-hud-pick-die">
+            <IconDice size={27} />
+          </span>
+          <div>
+            <strong>{cycleName ?? '· · ·'}</strong>
+            <span>{phase === 'select' ? t('simDrawHint') : t('simRivalHint')}</span>
+            {phase === 'target' && <span className="sim-hud-candidate-note">{t('simCandidateCount', { n: fmtNum(candidateCount) })}</span>}
+          </div>
+        </div>
+      )}
+
+      {battle && (phase === 'roll' || phase === 'merge') && (
+        <>
+          <div className="sim-hud-duel-total" aria-live="polite">
+            <span className={done ? (battle.won ? 'total-winner' : 'total-loser') : ''}>{showDuelTotal ? fmtNum(totalA) : '—'}</span>
+            <em>VS</em>
+            <span className={done ? (battle.won ? 'total-loser' : 'total-winner') : ''}>{showDuelTotal ? fmtNum(totalD) : '—'}</span>
+          </div>
+          <div className="sim-hud-duel">
+            <div
+              className={`sim-hud-side${done && battle.won ? ' battle-winner' : ''}${done && !battle.won ? ' battle-loser' : ''}`}
+              style={{ '--side-color': 'var(--coral)' } as CSSProperties}
+            >
+              <div className="sim-hud-side-head">
+                <span className="sim-hud-dot" />
+                <div>
+                  <span className="sim-hud-role">{t('attacker')}</span>
+                  <strong>{battle.attacker.name}</strong>
+                  <span>
+                    {fmtNum(battle.attacker.population)} hab.
+                  </span>
+                </div>
+              </div>
+              {dice('a', battle.aDice, battle.dDice, shownA, done, battle.attackerExtra ?? false, baseCountA)}
+              <div className="sim-hud-score">
+                <em>{fmtMult(battle.aMultiplier)}</em>
+              </div>
+            </div>
+
+            <span className="sim-hud-vs">VS</span>
+
+            <div
+              className={`sim-hud-side defender${done && !battle.won ? ' battle-winner' : ''}${done && battle.won ? ' battle-loser' : ''}`}
+              style={{ '--side-color': 'var(--gold)' } as CSSProperties}
+            >
+              <div className="sim-hud-side-head">
+                <span className="sim-hud-dot" />
+                <div>
+                  <span className="sim-hud-role">{t('defender')}</span>
+                  <strong>{battle.defender.name}</strong>
+                  <span>
+                    {fmtNum(battle.defender.population)} hab.
+                  </span>
+                </div>
+              </div>
+              {dice('d', battle.dDice, battle.aDice, shownD, done, battle.defenderExtra ?? false, baseCountD)}
+              <div className="sim-hud-score">
+                <em>{fmtMult(battle.dMultiplier)}</em>
+              </div>
+            </div>
+          </div>
+
+          {shownBaseResults && rollingComplete && hasTieBreak && !tieBreakVisible && (
+            <div className="sim-tie-break-pending">{t('simTieBreakPending')}</div>
+          )}
+
+          {done && phase === 'merge' && (
+            <div className={`sim-hud-verdict ${battle.won ? 'win' : 'lose'}`}>
+              <span className="sim-verdict-crown"><IconCrown size={28} /></span>
+              <strong>{battle.won ? t('battleWin') : t('battleLose')}</strong>
+              <small>{battle.winnerName} · {fmtNum(totalA)} vs {fmtNum(totalD)}</small>
+            </div>
+          )}
+
+          {phase === 'merge' && (
+            <div className="sim-hud-impact">
+              <div className="sim-hud-merge">
+                <IconCrown size={18} />
+                <span>
+                  {t('simAbsorbs', {
+                    winner: battle.winnerName,
+                    loser: battle.loserName,
+                  })}
+                </span>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
