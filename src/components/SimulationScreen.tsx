@@ -96,7 +96,7 @@ export function SimulationScreen({
   const [log, setLog] = useState<SimLog[]>([]);
   const [winner, setWinner] = useState<Faction | null>(null);
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
-  const [focus, setFocus] = useState<{ id: string; nonce: number } | null>(null);
+  const [focus, setFocus] = useState<{ id: string; otherId?: string; nonce: number } | null>(null);
   const [flash, setFlash] = useState<Set<string>>(new Set());
   const [version, force] = useReducer((value: number) => value + 1, 0);
   const [phase, setPhase] = useState<SimPhase>('idle');
@@ -281,7 +281,7 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
         setDisplayTurnBattle(nextTurnBattle);
         setDisplayTurnNumber(nextTurnNumber);
         setTurnIntroVisible(true);
-        await sleep(1500 / speedRef.current);
+        await sleep(1250 / speedRef.current);
         if (token !== runTokenRef.current) return;
         setTurnIntroVisible(false);
 
@@ -310,7 +310,8 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
         for (let i = 0; i < drawSteps; i++) {
           if (token !== runTokenRef.current) return;
           const random = attackerCandidates[Math.floor(Math.random() * attackerCandidates.length)];
-          setCycle({ id: random.id, name: random.name });
+          const randomFaction = eng.factionOf(random.id);
+          setCycle({ id: random.id, name: randomFaction && !randomFaction.independent ? randomFaction.name : random.name });
           setAttackerId(random.id);
           playSound('drawTick');
           const progress = drawSteps > 1 ? i / (drawSteps - 1) : 1;
@@ -331,24 +332,27 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
         setPhase('target');
         phaseRef.current = 'target';
         setTargetIds(new Set(candidates));
-        for (let i = 0; i < 12; i++) {
-          if (token !== runTokenRef.current) return;
-          const randomId =
-            candidates[Math.floor(Math.random() * candidates.length)] ??
-            pick.to;
-          const randomMuni = dataRef.current.byId.get(randomId);
-          setCycle({ id: randomId, name: randomMuni?.name ?? '' });
-          setTargetId(randomId);
-          playSound('drawTick');
-          const progress = i / 11;
-          await sleep((80 + progress ** 2 * 210) / speedRef.current);
+        if (candidates.length > 1) {
+          for (let i = 0; i < 12; i++) {
+            if (token !== runTokenRef.current) return;
+            const randomId =
+              candidates[Math.floor(Math.random() * candidates.length)] ??
+              pick.to;
+            const randomMuni = dataRef.current.byId.get(randomId);
+            const randomFaction = eng.factionOf(randomId);
+            setCycle({ id: randomId, name: (randomFaction && !randomFaction.independent ? randomFaction.name : randomMuni?.name) ?? '' });
+            setTargetId(randomId);
+            playSound('drawTick');
+            const progress = i / 11;
+            await sleep((80 + progress ** 2 * 210) / speedRef.current);
+          }
         }
         if (token !== runTokenRef.current) return;
 
         const targetMuni = dataRef.current.byId.get(pick.to);
         setCycle({ id: pick.to, name: targetMuni?.name ?? '' });
         setTargetId(pick.to);
-        setFocus({ id: pick.to, nonce: ++nonceRef.current });
+        setFocus({ id: pick.to, otherId: pick.from, nonce: ++nonceRef.current });
         playSound('select');
           await sleep(450 / speedRef.current);
         if (token !== runTokenRef.current) return;
@@ -682,8 +686,8 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
   const colorOf = useCallback(
     (id: string) => {
       if (phase === 'select' || phase === 'target' || phase === 'roll') {
-        if (id === attackerId) return '#ec4899';
-        if (id === targetId) return '#facc15';
+        if (id === attackerId) return '#ef4444';
+        if (id === targetId) return '#3b82f6';
       }
       const faction = engine.factionOf(id);
       if (faction && !faction.independent && faction.color) return faction.color;
@@ -721,6 +725,7 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
       id: faction.id,
       factionName: faction.name,
       conquests: faction.territories.size - 1,
+      population: faction.population,
       color: faction.color ?? colorOf(faction.capitalId),
     }));
 
@@ -999,25 +1004,11 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
             onSelect={(id) => setFocus({ id, nonce: Date.now() })}
             onHover={handleHover}
             focus={focus}
-            focusPosition={0.28}
+            focusPosition={0.24}
             fitRequest={fitRequest}
             locked
             ariaLabel={t('simTitle')}
           />
-
-          {phase === 'select' && displayTurnBattle === 1 && log.length > 0 && (
-            <div className="sim-mobile-recap" style={{ display: 'block' }}>
-              <span className="sim-recap-title">{t('simLastThreeBattles')}</span>
-              <ul className="sim-recap-list">
-                {log.slice(0, 3).map((entry) => (
-                  <li key={entry.id}>
-                    <span className="log-dot" style={{ background: entry.color }} />
-                    <span>{entry.text.replace(/\s*\(\+\d+\)$/, '')}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
 
           {turnIntroVisible && (
             <div className="sim-turn-intro" aria-live="assertive">
@@ -1040,8 +1031,16 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
             turnBattle={displayTurnBattle}
             candidateCount={targetIds.size}
             tieBreakVisible={tieBreakVisible}
-            attackerPreview={attackerId ? data.byId.get(attackerId) ?? null : null}
-            defenderPreview={targetId ? data.byId.get(targetId) ?? null : null}
+            attackerPreview={attackerId ? (() => {
+              const m = data.byId.get(attackerId);
+              const f = engine.factionOf(attackerId);
+              return m ? { name: f && !f.independent ? f.name : m.name, population: f ? f.population : m.population } : null;
+            })() : null}
+            defenderPreview={targetId ? (() => {
+              const m = data.byId.get(targetId);
+              const f = engine.factionOf(targetId);
+              return m ? { name: f && !f.independent ? f.name : m.name, population: f ? f.population : m.population } : null;
+            })() : null}
           />}
 
           <div className="map-legend">
@@ -1078,7 +1077,7 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
                     <li key={muni.id}>
                       <span className="turn-summary-rank">{index + 1}</span>
                       <span className="turn-summary-dot" style={{ background: muni.color }} />
-                      <strong>{muni.factionName}</strong>
+                      <strong>{muni.factionName} <small className="muted" style={{ fontWeight: 400 }}>(hab. {fmtNum(muni.population)})</small></strong>
                       <span>{muni.conquests}</span>
                     </li>
                   ))}

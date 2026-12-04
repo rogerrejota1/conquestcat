@@ -206,36 +206,28 @@ export function SimBattleHud({
           <div className="sim-hud-duel">
             <div
               className="sim-hud-side"
-              style={{ '--side-color': 'var(--coral)' } as CSSProperties}
+              style={{ '--side-color': '#ef4444' } as CSSProperties}
             >
               <div className="sim-hud-side-head">
                 <span className="sim-hud-dot" />
                 <div>
                   <span className="sim-hud-role">{t('attacker')}</span>
                   <strong>{phase === 'select' ? (cycleName ?? '· · ·') : (attackerPreview?.name ?? '· · ·')}</strong>
-                  {attackerPreview?.population !== undefined && (
-                    <span>{fmtNum(attackerPreview.population)} hab.</span>
-                  )}
+                  <span>{attackerPreview?.population !== undefined ? `${fmtNum(attackerPreview.population)} hab.` : '\u00A0'}</span>
                 </div>
               </div>
             </div>
 
-            <div className="sim-hud-vs" aria-hidden="true">
-              <IconSwords size={18} />
-            </div>
-
             <div
-              className="sim-hud-side"
-              style={{ '--side-color': 'var(--gold)' } as CSSProperties}
+              className="sim-hud-side defender"
+              style={{ '--side-color': '#3b82f6' } as CSSProperties}
             >
               <div className="sim-hud-side-head">
                 <span className="sim-hud-dot" />
                 <div>
                   <span className="sim-hud-role">{t('defender')}</span>
                   <strong>{phase === 'target' ? (cycleName ?? '· · ·') : '· · ·'}</strong>
-                  {phase === 'target' && defenderPreview?.population !== undefined && (
-                    <span>{fmtNum(defenderPreview.population)} hab.</span>
-                  )}
+                  <span>{phase === 'target' && defenderPreview?.population !== undefined ? `${fmtNum(defenderPreview.population)} hab.` : '\u00A0'}</span>
                 </div>
               </div>
             </div>
@@ -253,7 +245,7 @@ export function SimBattleHud({
           <div className="sim-hud-duel">
             <div
               className={`sim-hud-side${done && battle.won ? ' battle-winner' : ''}${done && !battle.won ? ' battle-loser' : ''}`}
-              style={{ '--side-color': 'var(--coral)' } as CSSProperties}
+              style={{ '--side-color': '#ef4444' } as CSSProperties}
             >
               <div className="sim-hud-side-head">
                 <span className="sim-hud-dot" />
@@ -271,11 +263,9 @@ export function SimBattleHud({
               </div>
             </div>
 
-            <span className="sim-hud-vs">VS</span>
-
             <div
               className={`sim-hud-side defender${done && !battle.won ? ' battle-winner' : ''}${done && battle.won ? ' battle-loser' : ''}`}
-              style={{ '--side-color': 'var(--gold)' } as CSSProperties}
+              style={{ '--side-color': '#3b82f6' } as CSSProperties}
             >
               <div className="sim-hud-side-head">
                 <span className="sim-hud-dot" />
@@ -303,10 +293,14 @@ export function SimBattleHud({
               <div className="sim-hud-merge">
                 <IconCrown size={18} />
                 <span>
-                  {t('simAbsorbs', {
-                    winner: battle.winnerName,
-                    loser: battle.loserName,
-                  })}
+                  {battle.won
+                    ? t('simAbsorbs', {
+                        winner: battle.winnerName,
+                        loser: battle.loserName,
+                      })
+                    : (lang === 'es'
+                        ? `${battle.winnerName} resiste y absorbe a ${battle.loserName}`
+                        : `${battle.winnerName} resisteix i absorbeix ${battle.loserName}`)}
                 </span>
               </div>
             </div>

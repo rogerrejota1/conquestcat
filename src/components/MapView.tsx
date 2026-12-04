@@ -33,7 +33,7 @@ type MapViewProps = {
   flash?: Set<string>;
   onSelect?: (id: string) => void;
   onHover?: (id: string | null, position?: Point) => void;
-  focus?: { id: string; nonce: number } | null;
+  focus?: { id: string; otherId?: string; nonce: number } | null;
   focusPosition?: number;
   fitRequest?: number;
   backgroundFill?: string;
@@ -86,10 +86,10 @@ export function MapView({
     if (!merge?.glowing || !glowIds?.size) return '';
     return geometry.boundaries
       .filter(({ owners }) => owners.some((owner) => glowIds.has(owner)) &&
-        (owners.length < 2 || !sameFaction || owners.slice(1).some((owner) => !sameFaction(owners[0], owner))))
+        (owners.length < 2 || owners.some((owner) => !glowIds.has(owner))))
       .map(({ d }) => d)
       .join(' ');
-  }, [geometry, merge?.glowing, merge?.mergeIds, sameFaction]);
+  }, [geometry, merge?.glowing, merge?.mergeIds]);
   const [view, setView] = useState<View>({ k: 1, x: 0, y: 0 });
   const viewRef = useRef(view);
   viewRef.current = view;
@@ -152,8 +152,31 @@ export function MapView({
     if (!focus) return;
     const center = geometry.centroidById.get(focus.id);
     if (!center) return;
-    const k = Math.max(6, Math.min(9, viewRef.current.k * 1.3));
-    setView({ k, x: SIZE / 2 - center.x * k, y: SIZE * focusPosition - center.y * k });
+    const pathEl = svgRef.current?.querySelector(`path[data-id="${focus.id}"]`) as SVGGraphicsElement | null;
+    const bbox1 = pathEl?.getBBox();
+    const otherEl = focus.otherId
+      ? (svgRef.current?.querySelector(`path[data-id="${focus.otherId}"]`) as SVGGraphicsElement | null)
+      : null;
+    const bbox2 = otherEl?.getBBox();
+
+    let cx = center.x;
+    let cy = center.y;
+    let targetSpan = bbox1 ? Math.max(bbox1.width, bbox1.height) : 0;
+
+    if (bbox1 && bbox2) {
+      const minX = Math.min(bbox1.x, bbox2.x);
+      const minY = Math.min(bbox1.y, bbox2.y);
+      const maxX = Math.max(bbox1.x + bbox1.width, bbox2.x + bbox2.width);
+      const maxY = Math.max(bbox1.y + bbox1.height, bbox2.y + bbox2.height);
+      cx = (minX + maxX) / 2;
+      cy = (minY + maxY) / 2;
+      targetSpan = Math.max(maxX - minX, maxY - minY);
+    }
+
+    const k = targetSpan > 0
+      ? Math.max(4.5, Math.min(13, (SIZE * 0.35) / targetSpan))
+      : Math.max(6, Math.min(9, viewRef.current.k * 1.3));
+    setView({ k, x: SIZE / 2 - cx * k, y: SIZE * focusPosition - cy * k });
   }, [focus?.nonce, focusPosition, geometry]);
 
   useEffect(() => {
@@ -162,7 +185,7 @@ export function MapView({
       const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? '0ms' : '650ms';
       svgRef.current?.style.setProperty('--map-view-duration', duration);
       window.setTimeout(() => svgRef.current?.style.removeProperty('--map-view-duration'), 700);
-      return { k: 1, x: 0, y: 0 };
+      return { k: 0.92, x: SIZE * 0.04, y: -SIZE * 0.08 };
     });
   }, [fitRequest]);
 
@@ -317,11 +340,6 @@ export function MapView({
               <stop offset="100%" stopColor="#ff5edb" />
             </linearGradient>
           )}
-          {merge && (
-            <marker id={`merge-arrow-${merge.nonce}`} markerWidth="7" markerHeight="7" refX="0" refY="3.5" orient="auto" markerUnits="strokeWidth">
-              <path d="M0,0 L7,3.5 L0,7 Z" fill="#ffffff" />
-            </marker>
-          )}
         </defs>
 
         <rect width={SIZE} height={SIZE} fill={backgroundFill} />
@@ -473,30 +491,7 @@ export function MapView({
             const endX = from.x - (endDx / endDistance) * headLength;
             const endY = from.y - (endDy / endDistance) * headLength;
             const route = `M ${center.x} ${center.y} Q ${controlX} ${controlY} ${endX} ${endY}`;
-            return (
-              <g key={merge.nonce} className="merge-conquest-arrow-group" pointerEvents="none">
-                <path
-                  className="merge-conquest-arrow-glow"
-                  d={route}
-                  stroke="url(#mergeConcert)"
-                  strokeWidth={9}
-                  fill="none"
-                  vectorEffect="non-scaling-stroke"
-                />
-                <path
-                  className="merge-conquest-arrow"
-                  d={route}
-                  markerEnd={`url(#merge-arrow-${merge.nonce})`}
-                  vectorEffect="non-scaling-stroke"
-                />
-                <path
-                  className="merge-conquest-arrow-flow"
-                  d={route}
-                  stroke="url(#mergeConcert)"
-                  vectorEffect="non-scaling-stroke"
-                />
-              </g>
-            );
+            return null;
           })()}
         </g>
 
