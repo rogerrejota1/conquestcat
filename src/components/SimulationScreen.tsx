@@ -304,7 +304,7 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
           [...faction.territories].map((id) => dataRef.current.byId.get(id)).filter((muni): muni is NonNullable<typeof muni> => Boolean(muni))
         );
         const attackerCandidates = selectableAttackers.length ? selectableAttackers : munis;
-        const drawSteps = Math.min(32, Math.max(12, munis.length));
+        const drawSteps = Math.min(24, Math.max(12, munis.length));
         setRollingComplete(false);
         setResultReady(false);
         for (let i = 0; i < drawSteps; i++) {
@@ -313,7 +313,8 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
           setCycle({ id: random.id, name: random.name });
           setAttackerId(random.id);
           playSound('drawTick');
-          await sleep(Math.max(35, 110 / speedRef.current));
+          const progress = drawSteps > 1 ? i / (drawSteps - 1) : 1;
+          await sleep((58 + progress ** 2 * 160) / speedRef.current);
         }
         if (token !== runTokenRef.current) return;
 
@@ -339,7 +340,8 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
           setCycle({ id: randomId, name: randomMuni?.name ?? '' });
           setTargetId(randomId);
           playSound('drawTick');
-          await sleep(Math.max(35, 90 / speedRef.current));
+          const progress = i / 11;
+          await sleep((80 + progress ** 2 * 210) / speedRef.current);
         }
         if (token !== runTokenRef.current) return;
 
@@ -758,7 +760,7 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
                 </span>
                 <span className="sim-intro-scanline" />
               </div>
-              <span className="sim-intro-title-turn">TORN {fmtNum(introTurnNumber)}</span>
+              <span className="sim-intro-title-turn">EPISODI {fmtNum(introTurnNumber)}</span>
               <h2>{t('simIntroHook')}</h2>
               <div className="sim-intro-progress" aria-hidden="true">
                 <i><b /></i>
@@ -1019,7 +1021,7 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
 
           {turnIntroVisible && (
             <div className="sim-turn-intro" aria-live="assertive">
-              <span>{t('simTurnLabel', { n: fmtNum(displayTurnNumber) })}</span>
+              <span>{t('simTurnLabel', { n: fmtNum(displayTurnNumber) }).replace(/\btorn\b/gi, 'Episodi')}</span>
               <strong>{t('simBattleProgress', { n: fmtNum(displayTurnBattle) })}</strong>
               <i><b /></i>
             </div>
@@ -1038,6 +1040,8 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
             turnBattle={displayTurnBattle}
             candidateCount={targetIds.size}
             tieBreakVisible={tieBreakVisible}
+            attackerPreview={attackerId ? data.byId.get(attackerId) ?? null : null}
+            defenderPreview={targetId ? data.byId.get(targetId) ?? null : null}
           />}
 
           <div className="map-legend">
@@ -1059,7 +1063,7 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
                 <div>
                   <span className="eyebrow">{episodeOutroOpen
                     ? t('simEpisodeEnded', { n: fmtNum(Math.floor(battles / 3)) })
-                    : t('simBattleProgressHud', { turn: fmtNum(Math.floor((battles - 1) / 3) + 1), n: fmtNum(((battles - 1) % 3) + 1) })}</span>
+                    : t('simBattleProgressHud', { turn: fmtNum(Math.floor((battles - 1) / 3) + 1), n: fmtNum(((battles - 1) % 3) + 1) }).replace(/\btorn\b/gi, 'EPISODI')}</span>
                   <h2>{episodeOutroOpen
                     ? t('simEpisodeContinueTitle')
                     : (lang === 'es' ? 'Municipios con más conquistas' : 'Municipis amb més conquestes')}</h2>

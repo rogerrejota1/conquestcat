@@ -90,6 +90,8 @@ export function SimBattleHud({
   turnBattle,
   candidateCount,
   tieBreakVisible,
+  attackerPreview,
+  defenderPreview,
 }: {
   phase: SimPhase;
   cycleName: string | null;
@@ -103,8 +105,10 @@ export function SimBattleHud({
   turnBattle: number;
   candidateCount: number;
   tieBreakVisible: boolean;
+  attackerPreview?: { name: string; population?: number } | null;
+  defenderPreview?: { name: string; population?: number } | null;
 }) {
-  const { t, fmtNum, fmtMult } = useI18n();
+  const { t, lang, fmtNum, fmtMult } = useI18n();
 
   const visible =
     phase === 'select' ||
@@ -114,9 +118,9 @@ export function SimBattleHud({
 
   const label =
     phase === 'select'
-      ? t('simPhaseSelect')
+      ? (lang === 'es' ? 'Sorteo atacante' : 'Sorteig atacant')
       : phase === 'target'
-        ? t('simPhaseTarget')
+        ? (lang === 'es' ? 'Sorteo defensor' : 'Sorteig defensor')
         : phase === 'merge'
           ? t('simPhaseMerge')
           : t('simPhaseRoll');
@@ -185,24 +189,58 @@ export function SimBattleHud({
           {label}
         </span>
         <span className="sim-hud-battle">
-          {t('simBattleProgressHud', { turn: fmtNum(turnNumber), n: fmtNum(turnBattle) })}
+          {t('simBattleProgressHud', { turn: fmtNum(turnNumber), n: fmtNum(turnBattle) }).replace(/\btorn\b/gi, 'EPISODI')}
         </span>
       </div>
       {battle?.decisive && (
         <div className="sim-decisive-badge"><IconSwords size={18} />{t('simDecisive')}</div>
       )}
 
-      {(phase === 'select' || phase === 'target') && (
-        <div className="sim-hud-pick">
-          <span className="sim-hud-pick-die">
-            <IconDice size={27} />
-          </span>
-          <div>
-            <strong>{cycleName ?? '· · ·'}</strong>
-            <span>{phase === 'select' ? t('simDrawHint') : t('simRivalHint')}</span>
-            {phase === 'target' && <span className="sim-hud-candidate-note">{t('simCandidateCount', { n: fmtNum(candidateCount) })}</span>}
+      {(phase === 'select' || phase === 'target') && !battle && (
+        <>
+          <div className="sim-hud-duel-total" aria-live="polite">
+            <span>—</span>
+            <em>VS</em>
+            <span>—</span>
           </div>
-        </div>
+          <div className="sim-hud-duel">
+            <div
+              className="sim-hud-side"
+              style={{ '--side-color': 'var(--coral)' } as CSSProperties}
+            >
+              <div className="sim-hud-side-head">
+                <span className="sim-hud-dot" />
+                <div>
+                  <span className="sim-hud-role">{t('attacker')}</span>
+                  <strong>{phase === 'select' ? (cycleName ?? '· · ·') : (attackerPreview?.name ?? '· · ·')}</strong>
+                  {attackerPreview?.population !== undefined && (
+                    <span>{fmtNum(attackerPreview.population)} hab.</span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="sim-hud-vs" aria-hidden="true">
+              <IconSwords size={18} />
+            </div>
+
+            <div
+              className="sim-hud-side"
+              style={{ '--side-color': 'var(--gold)' } as CSSProperties}
+            >
+              <div className="sim-hud-side-head">
+                <span className="sim-hud-dot" />
+                <div>
+                  <span className="sim-hud-role">{t('defender')}</span>
+                  <strong>{phase === 'target' ? (cycleName ?? '· · ·') : '· · ·'}</strong>
+                  {phase === 'target' && defenderPreview?.population !== undefined && (
+                    <span>{fmtNum(defenderPreview.population)} hab.</span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
       )}
 
       {battle && (phase === 'roll' || phase === 'merge') && (
@@ -258,14 +296,6 @@ export function SimBattleHud({
 
           {shownBaseResults && rollingComplete && hasTieBreak && !tieBreakVisible && (
             <div className="sim-tie-break-pending">{t('simTieBreakPending')}</div>
-          )}
-
-          {done && phase === 'merge' && (
-            <div className={`sim-hud-verdict ${battle.won ? 'win' : 'lose'}`}>
-              <span className="sim-verdict-crown"><IconCrown size={28} /></span>
-              <strong>{battle.won ? t('battleWin') : t('battleLose')}</strong>
-              <small>{battle.winnerName} · {fmtNum(totalA)} vs {fmtNum(totalD)}</small>
-            </div>
           )}
 
           {phase === 'merge' && (
