@@ -4,9 +4,9 @@
 
 :root {
   color-scheme: dark;
-  --bg: #0f172a;
-  --bg-2: #111827;
-  --bg-3: #1f2937;
+  --bg: #1e3a8a;
+  --bg-2: #1e3a8a;
+  --bg-3: #2563eb;
   --panel: rgba(18, 26, 46, 0.68);
   --panel-strong: rgba(24, 35, 60, 0.9);
   --line: rgba(154, 173, 209, 0.15);
@@ -2066,7 +2066,7 @@ svg {
   pointer-events: none;
 }
 .muni.selected {
-  stroke: var(--gold);
+  stroke: var(--coral);
   stroke-width: 4;
   stroke-linejoin: round;
   filter: saturate(1.5) brightness(1.3) drop-shadow(0 8px 0 rgba(0,0,0,0.45));
