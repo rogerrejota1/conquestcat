@@ -6269,3 +6269,73 @@ svg {
     scroll-behavior: auto !important;
   }
 }
+
+.sim-battle-hook {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #050508;
+  animation: battleHookIn 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.sim-battle-hook-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 18%;
+  background: linear-gradient(90deg, var(--coral), var(--gold));
+  box-shadow: 0 0 30px var(--coral), 0 0 60px rgba(255, 209, 102, 0.4);
+  animation: battleHookBarIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.sim-battle-hook-bar-left {
+  left: 0;
+}
+.sim-battle-hook-bar-right {
+  right: 0;
+}
+.sim-battle-hook-content {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  animation: battleHookContentIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.sim-battle-hook-main {
+  font: 900 clamp(3rem, 12vw, 5rem)/1 var(--font-display);
+  color: #fff;
+  letter-spacing: -0.05em;
+  text-shadow: 0 6px 0 #000, 0 0 50px rgba(255, 71, 87, 0.8);
+  margin-bottom: 8px;
+  animation: battleHookMainPulse 1s ease-in-out infinite;
+}
+.sim-battle-hook-sub {
+  font: 700 clamp(1rem, 3vw, 1.4rem)/1 var(--font-display);
+  color: var(--gold);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  text-shadow: 0 3px 0 #000;
+  animation: battleHookSubPulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes battleHookIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes battleHookBarIn {
+  from { width: 0; }
+  to { width: 18%; }
+}
+@keyframes battleHookContentIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes battleHookMainPulse {
+  0%, 100% { transform: scale(1); text-shadow: 0 6px 0 #000, 0 0 50px rgba(255, 71, 87, 0.8); }
+  50% { transform: scale(1.05); text-shadow: 0 6px 0 #000, 0 0 80px rgba(255, 71, 87, 1); }
+}
+@keyframes battleHookSubPulse {
+  0% { opacity: 0.7; text-shadow: 0 3px 0 #000; }
+  100% { opacity: 1; text-shadow: 0 3px 0 #000, 0 0 20px rgba(255, 209, 102, 0.6); }
+}

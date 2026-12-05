@@ -85,6 +85,7 @@ export function SimulationScreen({
   const [selectedSaveId, setSelectedSaveId] = useState<string | null>(null);
   const [sessionStarted, setSessionStarted] = useState(false);
   const [introAction, setIntroAction] = useState<'new' | 'continue' | null>(null);
+  const [battleHookVisible, setBattleHookVisible] = useState(false);
   const [engine, setEngine] = useState(
     () => new ConquestEngine(data.munis, randomSeed())
   );
@@ -860,8 +861,12 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
       }
       setIntroAction(null);
       setSessionStarted(true);
-      startLoop();
-    }, 1600);
+      setBattleHookVisible(true);
+      window.setTimeout(() => {
+        setBattleHookVisible(false);
+        startLoop();
+      }, 2000);
+    }, 100);
     return () => window.clearTimeout(timer);
   }, [force, introAction, selectedSaveId, startLoop]);
 
@@ -1235,6 +1240,21 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
             locked
             ariaLabel={t('simTitle')}
           />
+
+          {battleHookVisible && (
+            <div className="sim-battle-hook" aria-hidden="true">
+              <div className="sim-battle-hook-bar sim-battle-hook-bar-left" />
+              <div className="sim-battle-hook-bar sim-battle-hook-bar-right" />
+              <div className="sim-battle-hook-content">
+                <span className="sim-battle-hook-main">
+                  {lang === 'es' ? '¿Qué municipio ganará hoy?' : 'Quin municipi guanya avui?'}
+                </span>
+                <span className="sim-battle-hook-sub">
+                  EPISODI {fmtNum(displayTurnNumber)} · BATALLA {fmtNum(displayTurnBattle)}/3
+                </span>
+              </div>
+            </div>
+          )}
 
           {turnIntroVisible && (
             <div className="sim-turn-intro" aria-live="assertive">
