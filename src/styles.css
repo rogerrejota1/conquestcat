@@ -2041,30 +2041,38 @@ svg {
 }
 
 .muni {
-  stroke: none;
-  transition: filter var(--transition), opacity var(--transition);
+  stroke: rgba(255, 255, 255, 0.18);
+  stroke-width: 1;
+  stroke-linejoin: round;
+  transition: filter var(--transition), opacity var(--transition), stroke var(--transition);
+  filter: saturate(0.3) brightness(0.95) drop-shadow(0 4px 0 rgba(0,0,0,0.35));
 }
 .muni:hover {
-  filter: brightness(1.35) saturate(1.15);
+  filter: saturate(1) brightness(1.3) drop-shadow(0 6px 0 rgba(0,0,0,0.45));
+  transform: scale(1.03);
 }
 .muni.attackable {
-  stroke: none;
-  filter: none;
+  stroke: var(--coral);
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+  filter: saturate(1.25) brightness(1.15) drop-shadow(0 6px 0 rgba(0,0,0,0.4));
   animation: none;
 }
 .muni.target-candidate { animation: candidatePulse 1.15s ease-in-out infinite alternate; }
-@keyframes candidatePulse { from { filter: brightness(1.02) saturate(1.05); } to { filter: brightness(1.34) saturate(1.3); } }
+@keyframes candidatePulse { from { filter: saturate(1.1) brightness(1.05) drop-shadow(0 6px 0 rgba(0,0,0,0.4)); } to { filter: saturate(1.4) brightness(1.5) drop-shadow(0 10px 0 rgba(0,0,0,0.45)); } }
 .muni.locked-out {
-  filter: saturate(0.2) brightness(0.7) contrast(0.95);
-  opacity: 0.7;
+  filter: saturate(0.15) brightness(0.55) contrast(0.95);
+  opacity: 0.65;
   pointer-events: none;
 }
-.muni.attackable:hover {
-  filter: brightness(1.12);
-}
 .muni.selected {
-  stroke: none;
-  filter: brightness(1.18);
+  stroke: var(--gold);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  filter: saturate(1.5) brightness(1.3) drop-shadow(0 8px 0 rgba(0,0,0,0.45));
+}
+.muni.attackable:hover {
+  filter: brightness(1.25) saturate(1.3) drop-shadow(0 8px 0 var(--coral));
 }
 .muni.flash {
   animation: tileFlash 1.05s ease-out;

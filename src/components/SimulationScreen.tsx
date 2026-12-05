@@ -1177,7 +1177,6 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
             isConquestWave={isConquestWave}
             sameFaction={sameFaction}
             attackable={phase === 'target' ? targetIds : undefined}
-            dimUnavailable={phase === 'target' || phase === 'roll' || phase === 'merge'}
             selectedId={selectedId}
             attackerId={attackerId}
             flash={flash}
@@ -1207,9 +1206,17 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
                 ? [...(engine.factionOf(targetId)?.territories ?? [targetId])]
                 : undefined
             }
+            battleHighlightIds={
+              phase === 'select' && attackerId
+                ? [...(engine.factionOf(attackerId)?.territories ?? [attackerId])]
+                : phase === 'target' && targetId
+                ? [...(engine.factionOf(targetId)?.territories ?? [targetId])]
+                : undefined
+            }
             focusPosition={0.24}
             fitRequest={fitRequest}
             locked
+            dimUnavailable={phase === 'select' || phase === 'target' || phase === 'roll' || phase === 'merge'}
             ariaLabel={t('simTitle')}
           />
 
