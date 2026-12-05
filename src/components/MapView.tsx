@@ -514,22 +514,13 @@ export function MapView({
             />
           )}
           {!merge && attackerOuterPath && (
-            <g pointerEvents="none" clipPath="url(#attacker-inner-clip)" style={{ filter: 'drop-shadow(0 0 14px rgba(255, 107, 107, 1))' }}>
+            <g pointerEvents="none" clipPath="url(#attacker-inner-clip)" style={{ filter: 'drop-shadow(0 0 16px rgba(255, 255, 255, 0.9))' }}>
               <path
                 d={attackerOuterPath}
                 fill="none"
-                stroke="#ffffff"
+                stroke="#ff6b6b"
                 strokeOpacity={0.95}
-                strokeWidth={12}
-                strokeLinejoin="round"
-                strokeLinecap="round"
-                vectorEffect="non-scaling-stroke"
-              />
-              <path
-                d={attackerOuterPath}
-                fill="none"
-                stroke="#ffd166"
-                strokeWidth={5}
+                strokeWidth={10}
                 strokeLinejoin="round"
                 strokeLinecap="round"
                 vectorEffect="non-scaling-stroke"
@@ -537,22 +528,13 @@ export function MapView({
             </g>
           )}
           {!merge && defenderOuterPath && (
-            <g pointerEvents="none" clipPath="url(#defender-inner-clip)" style={{ filter: 'drop-shadow(0 0 14px rgba(96, 165, 250, 1))' }}>
+            <g pointerEvents="none" clipPath="url(#defender-inner-clip)" style={{ filter: 'drop-shadow(0 0 16px rgba(255, 255, 255, 0.9))' }}>
               <path
                 d={defenderOuterPath}
                 fill="none"
-                stroke="#ffffff"
+                stroke="#60a5fa"
                 strokeOpacity={0.95}
-                strokeWidth={12}
-                strokeLinejoin="round"
-                strokeLinecap="round"
-                vectorEffect="non-scaling-stroke"
-              />
-              <path
-                d={defenderOuterPath}
-                fill="none"
-                stroke="#bfdbfe"
-                strokeWidth={5}
+                strokeWidth={10}
                 strokeLinejoin="round"
                 strokeLinecap="round"
                 vectorEffect="non-scaling-stroke"
