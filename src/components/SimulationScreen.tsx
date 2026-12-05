@@ -1243,28 +1243,14 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
 
           {battleHookVisible && (
             <div className="sim-battle-hook" aria-hidden="true">
-              <div className="sim-battle-hook-bar sim-battle-hook-bar-top" />
-              <div className="sim-battle-hook-bar sim-battle-hook-bar-bottom" />
-              <div className="sim-battle-hook-lines sim-battle-hook-lines-top-right" />
-              <div className="sim-battle-hook-lines sim-battle-hook-lines-bottom-left" />
+              <div className="sim-battle-hook-bg" />
+              <div className="sim-battle-hook-lines" />
               <div className="sim-battle-hook-content">
                 <span className="sim-battle-hook-main">
-                  QUIN MUNICIPI GUANYARA AVUI?
-                </span>
-                <span className="sim-battle-hook-sub">
-                  EPISODI {fmtNum(displayTurnNumber)} · BATALLA {fmtNum(displayTurnBattle)}/3
-                </span>
-              </div>
-            </div>
-          )}
-
-          {battleHookVisible && (
-            <div className="sim-battle-hook" aria-hidden="true">
-              <div className="sim-battle-hook-bar sim-battle-hook-bar-left" />
-              <div className="sim-battle-hook-bar sim-battle-hook-bar-right" />
-              <div className="sim-battle-hook-content">
-                <span className="sim-battle-hook-main">
-                  {lang === 'es' ? '¿Qué municipio ganará hoy?' : 'Quin municipi guanya avui?'}
+                  <span className="line-1">QUIN</span><br />
+                  <span className="line-2">MUNICIPI</span><br />
+                  <span className="line-3">GANARA</span><br />
+                  <span className="line-4">AVUI?</span>
                 </span>
                 <span className="sim-battle-hook-sub">
                   EPISODI {fmtNum(displayTurnNumber)} · BATALLA {fmtNum(displayTurnBattle)}/3
