@@ -6278,23 +6278,59 @@ svg {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: #050508;
+  background: rgba(200, 200, 210, 0.55);
   animation: battleHookIn 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .sim-battle-hook-bar {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 18%;
-  background: linear-gradient(90deg, var(--coral), var(--gold));
-  box-shadow: 0 0 30px var(--coral), 0 0 60px rgba(255, 209, 102, 0.4);
-  animation: battleHookBarIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.sim-battle-hook-bar-left {
   left: 0;
-}
-.sim-battle-hook-bar-right {
   right: 0;
+  height: 30%;
+  background: #2a2a30;
+  box-shadow: 0 0 40px rgba(0, 0, 0, 0.6);
+  animation: battleHookBarIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.sim-battle-hook-bar-top {
+  top: 0;
+}
+.sim-battle-hook-bar-bottom {
+  bottom: 0;
+}
+.sim-battle-hook-lines {
+  position: absolute;
+  width: 200px;
+  height: 200px;
+  opacity: 0.8;
+  animation: battleHookLinesRotate 3s linear infinite;
+}
+.sim-battle-hook-lines-top-right {
+  top: -60px;
+  right: -60px;
+}
+.sim-battle-hook-lines-bottom-left {
+  bottom: -60px;
+  left: -60px;
+  transform: rotate(180deg);
+}
+.sim-battle-hook-lines::before,
+.sim-battle-hook-lines::after {
+  content: '';
+  position: absolute;
+  background: #ff4757;
+}
+.sim-battle-hook-lines::before {
+  top: 0;
+  left: 0;
+  width: 2px;
+  height: 100%;
+  background: repeating-linear-gradient(0deg, #ff4757 0%, #ff4757 15%, transparent 15%, transparent 40%);
+}
+.sim-battle-hook-lines::after {
+  top: 0;
+  right: 0;
+  width: 100%;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, #ff4757 0%, #ff4757 15%, transparent 15%, transparent 40%);
 }
 .sim-battle-hook-content {
   position: relative;
@@ -6303,39 +6339,44 @@ svg {
   animation: battleHookContentIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .sim-battle-hook-main {
-  font: 900 clamp(3rem, 12vw, 5rem)/1 var(--font-display);
-  color: #fff;
-  letter-spacing: -0.05em;
-  text-shadow: 0 6px 0 #000, 0 0 50px rgba(255, 71, 87, 0.8);
-  margin-bottom: 8px;
+  font: 900 clamp(3.5rem, 14vw, 6rem)/1 var(--font-display);
+  color: #ffd166;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  text-shadow: 0 6px 0 #000, 0 0 40px rgba(255, 209, 102, 0.8);
+  margin-bottom: 10px;
   animation: battleHookMainPulse 1s ease-in-out infinite;
 }
 .sim-battle-hook-sub {
-  font: 700 clamp(1rem, 3vw, 1.4rem)/1 var(--font-display);
-  color: var(--gold);
-  letter-spacing: 0.2em;
+  font: 700 clamp(1.1rem, 3.5vw, 1.5rem)/1 var(--font-display);
+  color: #ffffff;
+  letter-spacing: 0.25em;
   text-transform: uppercase;
   text-shadow: 0 3px 0 #000;
   animation: battleHookSubPulse 1.2s ease-in-out infinite alternate;
 }
 
 @keyframes battleHookIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
 }
 @keyframes battleHookBarIn {
-  from { width: 0; }
-  to { width: 18%; }
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes battleHookLinesRotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 @keyframes battleHookContentIn {
   from { opacity: 0; transform: translateY(20px); }
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes battleHookMainPulse {
-  0%, 100% { transform: scale(1); text-shadow: 0 6px 0 #000, 0 0 50px rgba(255, 71, 87, 0.8); }
-  50% { transform: scale(1.05); text-shadow: 0 6px 0 #000, 0 0 80px rgba(255, 71, 87, 1); }
+  0%, 100% { transform: scale(1); text-shadow: 0 6px 0 #000, 0 0 40px rgba(255, 209, 102, 0.8); }
+  50% { transform: scale(1.05); text-shadow: 0 6px 0 #000, 0 0 70px rgba(255, 209, 102, 1); }
 }
 @keyframes battleHookSubPulse {
   0% { opacity: 0.7; text-shadow: 0 3px 0 #000; }
-  100% { opacity: 1; text-shadow: 0 3px 0 #000, 0 0 20px rgba(255, 209, 102, 0.6); }
+  100% { opacity: 1; text-shadow: 0 3px 0 #000, 0 0 25px rgba(255, 209, 102, 0.6); }
 }
