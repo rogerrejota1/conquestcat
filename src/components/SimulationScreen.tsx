@@ -360,18 +360,13 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
 
         const frontier = eng.frontier(pick.attackerId).map((pair) => pair.to);
         const candidates = [...new Set(frontier)];
-        const allTargetTerritories = new Set<string>();
-        for (const cid of candidates) {
-          const cf = eng.factionOf(cid);
-          if (cf) {
-            for (const tid of cf.territories) allTargetTerritories.add(tid);
-          } else {
-            allTargetTerritories.add(cid);
-          }
-        }
+        // Validación: solo municipios que hacen frontera real con el atacante
+        const validCandidates = candidates.filter((cid) =>
+          frontier.includes(cid)
+        );
         setPhase('target');
         phaseRef.current = 'target';
-        setTargetIds(allTargetTerritories);
+        setTargetIds(new Set(validCandidates));
         if (candidates.length > 1) {
           const defenderDrawList = Array.from({ length: 12 }, () =>
             candidates[Math.floor(Math.random() * candidates.length)] ?? pick.to
@@ -1182,6 +1177,8 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
             flash={flash}
             merge={merge}
             onSelect={(id) => setFocus({ id, nonce: Date.now() })}
+            highlightId={phase === 'select' ? attackerId : phase === 'target' ? targetId : phase === 'roll' ? attackerId : null}
+            highlightColor={phase === 'select' ? '#E34B45' : phase === 'target' ? '#2685D5' : phase === 'roll' ? '#E34B45' : undefined}
             onHover={handleHover}
             focus={focus}
             empirePatterns={Object.entries(coatColors).map(([id, pair]) => ({
@@ -1202,21 +1199,19 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
                 : undefined
             }
             defenderBorderIds={
-              (phase === 'select' || phase === 'target' || phase === 'roll') && targetId
+              phase === 'roll' && targetId
                 ? [...(engine.factionOf(targetId)?.territories ?? [targetId])]
                 : undefined
             }
             battleHighlightIds={
-              phase === 'select' && attackerId
-                ? [...(engine.factionOf(attackerId)?.territories ?? [attackerId])]
-                : phase === 'target' && targetId
+              phase === 'roll' && targetId
                 ? [...(engine.factionOf(targetId)?.territories ?? [targetId])]
                 : undefined
             }
             focusPosition={0.24}
             fitRequest={fitRequest}
             locked
-            dimUnavailable={phase === 'select' || phase === 'target' || phase === 'roll' || phase === 'merge'}
+            dimUnavailable={phase === 'merge'}
             ariaLabel={t('simTitle')}
           />
 

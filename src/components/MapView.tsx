@@ -39,6 +39,8 @@ type MapViewProps = {
   attackerBorderIds?: string[];
   defenderBorderIds?: string[];
   battleHighlightIds?: string[];
+  highlightId?: string | null;
+  highlightColor?: string;
   focusPosition?: number;
   fitRequest?: number;
   backgroundFill?: string;
@@ -77,6 +79,8 @@ export function MapView({
   attackerBorderIds,
   defenderBorderIds,
   battleHighlightIds,
+  highlightId,
+  highlightColor,
   focusPosition = 0.5,
   fitRequest,
   backgroundFill = 'var(--sim-bg, #101a30)',
@@ -475,7 +479,7 @@ export function MapView({
                   d={d}
                   data-id={muni.id}
                   className={classes.join(' ')}
-                  fill={colorOf(muni.id)}
+                  fill={muni.id === highlightId ? highlightColor : colorOf(muni.id)}
                   stroke="none"
                   vectorEffect="non-scaling-stroke"
                   onPointerEnter={(event) =>
@@ -513,35 +517,6 @@ export function MapView({
               pointerEvents="none"
             />
           )}
-          {!merge && attackerOuterPath && (
-            <g pointerEvents="none" clipPath="url(#attacker-inner-clip)" style={{ filter: 'drop-shadow(0 0 16px rgba(255, 255, 255, 0.9))' }}>
-              <path
-                d={attackerOuterPath}
-                fill="none"
-                stroke="#ff6b6b"
-                strokeOpacity={0.95}
-                strokeWidth={10}
-                strokeLinejoin="round"
-                strokeLinecap="round"
-                vectorEffect="non-scaling-stroke"
-              />
-            </g>
-          )}
-          {!merge && defenderOuterPath && (
-            <g pointerEvents="none" clipPath="url(#defender-inner-clip)" style={{ filter: 'drop-shadow(0 0 16px rgba(255, 255, 255, 0.9))' }}>
-              <path
-                d={defenderOuterPath}
-                fill="none"
-                stroke="#60a5fa"
-                strokeOpacity={0.95}
-                strokeWidth={10}
-                strokeLinejoin="round"
-                strokeLinecap="round"
-                vectorEffect="non-scaling-stroke"
-              />
-            </g>
-          )}
-
           {glowPaths && (
             <g className="merge-frontier-lights" aria-hidden="true" pointerEvents="none">
               <path
