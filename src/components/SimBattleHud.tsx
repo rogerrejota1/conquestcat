@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { useI18n } from '../i18n';
 import { Die } from './BattleModal';
 import { IconCrown, IconDice, IconSwords } from './Icons';
@@ -17,6 +17,7 @@ export type SimSide = {
   color: string;
   munis: number;
   population: number;
+  coatUrl?: string;
 };
 
 export type SimBattleView = {
@@ -37,11 +38,28 @@ export type SimBattleView = {
   toName: string;
   comarca: string;
   decisive?: boolean;
+  comeback?: boolean;
   attackerDiceCount?: number;
   defenderDiceCount?: number;
   attackerExtra?: boolean;
   defenderExtra?: boolean;
 };
+
+function CoatBgImage({ src }: { src?: string }) {
+  const [errored, setErrored] = useState(false);
+  useEffect(() => {
+    setErrored(false);
+  }, [src]);
+  if (!src || errored) {
+    return (
+      <svg className="sim-hud-side-bg-coat" viewBox="0 0 64 64" aria-hidden="true">
+        <path d="M12 10h40v24c0 13-11 21-20 24C23 55 12 47 12 34V10z" fill="none" stroke="currentColor" strokeWidth="3" />
+        <text x="32" y="38" textAnchor="middle" fontSize="22" fontWeight="700" fill="currentColor">?</text>
+      </svg>
+    );
+  }
+  return <img className="sim-hud-side-bg-coat" src={src} alt="" onError={() => setErrored(true)} />;
+}
 
 function droppedIndex(dice: number[]): number {
   if (dice.length <= 3) return -1;
@@ -105,8 +123,8 @@ export function SimBattleHud({
   turnBattle: number;
   candidateCount: number;
   tieBreakVisible: boolean;
-  attackerPreview?: { name: string; population?: number } | null;
-  defenderPreview?: { name: string; population?: number } | null;
+  attackerPreview?: { name: string; population?: number; coatUrl?: string } | null;
+  defenderPreview?: { name: string; population?: number; coatUrl?: string } | null;
 }) {
   const { t, lang, fmtNum, fmtMult } = useI18n();
 
@@ -166,7 +184,7 @@ export function SimBattleHud({
             }
             extra={hasExtra && index === 3}
             tieBreak={index >= initialDiceCount}
-            dropped={complete && index < initialDiceCount && droppedIndex(initialRoll) === index}
+            dropped={false}
             rolling={isRolling}
             settling={isSettling}
             outcome={outcome}
@@ -195,6 +213,12 @@ export function SimBattleHud({
       {battle?.decisive && (
         <div className="sim-decisive-badge"><IconSwords size={18} />{t('simDecisive')}</div>
       )}
+      {phase === 'merge' && battle && battle.gained >= 5 && (
+        <div className="sim-viral-badge fallen">{lang === 'es' ? '¡IMPERIO CAÍDO!' : 'IMPERI CAIGUT!'}</div>
+      )}
+      {phase === 'merge' && battle && battle.gained < 5 && battle.comeback && (
+        <div className="sim-viral-badge upset">{lang === 'es' ? '¡SORPRESA!' : 'SORPRESA!'}</div>
+      )}
 
       {(phase === 'select' || phase === 'target') && !battle && (
         <>
@@ -208,6 +232,7 @@ export function SimBattleHud({
               className="sim-hud-side"
               style={{ '--side-color': '#ef4444' } as CSSProperties}
             >
+              <CoatBgImage src={attackerPreview?.coatUrl} />
               <div className="sim-hud-side-head">
                 <span className="sim-hud-dot" />
                 <div>
@@ -222,6 +247,7 @@ export function SimBattleHud({
               className="sim-hud-side defender"
               style={{ '--side-color': '#3b82f6' } as CSSProperties}
             >
+              {phase === 'target' && <CoatBgImage src={defenderPreview?.coatUrl} />}
               <div className="sim-hud-side-head">
                 <span className="sim-hud-dot" />
                 <div>
@@ -247,6 +273,7 @@ export function SimBattleHud({
               className={`sim-hud-side${done && battle.won ? ' battle-winner' : ''}${done && !battle.won ? ' battle-loser' : ''}`}
               style={{ '--side-color': '#ef4444' } as CSSProperties}
             >
+              <CoatBgImage src={battle.attacker.coatUrl ?? attackerPreview?.coatUrl} />
               <div className="sim-hud-side-head">
                 <span className="sim-hud-dot" />
                 <div>
@@ -267,6 +294,7 @@ export function SimBattleHud({
               className={`sim-hud-side defender${done && !battle.won ? ' battle-winner' : ''}${done && battle.won ? ' battle-loser' : ''}`}
               style={{ '--side-color': '#3b82f6' } as CSSProperties}
             >
+              <CoatBgImage src={battle.defender.coatUrl ?? defenderPreview?.coatUrl} />
               <div className="sim-hud-side-head">
                 <span className="sim-hud-dot" />
                 <div>

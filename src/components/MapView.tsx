@@ -34,6 +34,10 @@ type MapViewProps = {
   onSelect?: (id: string) => void;
   onHover?: (id: string | null, position?: Point) => void;
   focus?: { id: string; otherId?: string; nonce: number } | null;
+  empirePatterns?: Array<{ id: string; color: string; secondaryColor?: string }>;
+  empireCoats?: Array<{ id: string; coatUrl: string; territoryIds: string[] }>;
+  attackerBorderIds?: string[];
+  defenderBorderIds?: string[];
   focusPosition?: number;
   fitRequest?: number;
   backgroundFill?: string;
@@ -67,6 +71,10 @@ export function MapView({
   onSelect,
   onHover,
   focus,
+  empirePatterns,
+  empireCoats,
+  attackerBorderIds,
+  defenderBorderIds,
   focusPosition = 0.5,
   fitRequest,
   backgroundFill = 'var(--sim-bg, #101a30)',
@@ -90,6 +98,18 @@ export function MapView({
       .map(({ d }) => d)
       .join(' ');
   }, [geometry, merge?.glowing, merge?.mergeIds]);
+
+  const outerBorderOf = (ids?: string[]) => {
+    if (!ids?.length) return '';
+    const set = new Set(ids);
+    return geometry.boundaries
+      .filter(({ owners }) => owners.some((o) => set.has(o)) &&
+        (owners.length < 2 || owners.some((o) => !set.has(o))))
+      .map(({ d }) => d)
+      .join(' ');
+  };
+  const attackerOuterPath = useMemo(() => outerBorderOf(attackerBorderIds), [geometry, attackerBorderIds]);
+  const defenderOuterPath = useMemo(() => outerBorderOf(defenderBorderIds), [geometry, defenderBorderIds]);
   const [view, setView] = useState<View>({ k: 1, x: 0, y: 0 });
   const viewRef = useRef(view);
   viewRef.current = view;
@@ -152,29 +172,34 @@ export function MapView({
     if (!focus) return;
     const center = geometry.centroidById.get(focus.id);
     if (!center) return;
-    const pathEl = svgRef.current?.querySelector(`path[data-id="${focus.id}"]`) as SVGGraphicsElement | null;
-    const bbox1 = pathEl?.getBBox();
-    const otherEl = focus.otherId
-      ? (svgRef.current?.querySelector(`path[data-id="${focus.otherId}"]`) as SVGGraphicsElement | null)
-      : null;
-    const bbox2 = otherEl?.getBBox();
 
-    let cx = center.x;
-    let cy = center.y;
-    let targetSpan = bbox1 ? Math.max(bbox1.width, bbox1.height) : 0;
-
-    if (bbox1 && bbox2) {
-      const minX = Math.min(bbox1.x, bbox2.x);
-      const minY = Math.min(bbox1.y, bbox2.y);
-      const maxX = Math.max(bbox1.x + bbox1.width, bbox2.x + bbox2.width);
-      const maxY = Math.max(bbox1.y + bbox1.height, bbox2.y + bbox2.height);
-      cx = (minX + maxX) / 2;
-      cy = (minY + maxY) / 2;
-      targetSpan = Math.max(maxX - minX, maxY - minY);
+    const focusIds = new Set<string>([focus.id]);
+    if (focus.otherId) focusIds.add(focus.otherId);
+    if (attackerBorderIds?.includes(focus.id) || attackerBorderIds?.includes(focus.otherId ?? '')) {
+      for (const tid of attackerBorderIds) focusIds.add(tid);
+    }
+    if (defenderBorderIds?.includes(focus.id) || defenderBorderIds?.includes(focus.otherId ?? '')) {
+      for (const tid of defenderBorderIds) focusIds.add(tid);
     }
 
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const tid of focusIds) {
+      const el = svgRef.current?.querySelector(`path[data-id="${tid}"]`) as SVGGraphicsElement | null;
+      const b = el?.getBBox();
+      if (b && b.width > 0 && b.height > 0) {
+        minX = Math.min(minX, b.x);
+        minY = Math.min(minY, b.y);
+        maxX = Math.max(maxX, b.x + b.width);
+        maxY = Math.max(maxY, b.y + b.height);
+      }
+    }
+
+    const cx = Number.isFinite(minX) ? (minX + maxX) / 2 : center.x;
+    const cy = Number.isFinite(minY) ? (minY + maxY) / 2 : center.y;
+    const targetSpan = Number.isFinite(minX) ? Math.max(maxX - minX, maxY - minY) : 0;
+
     const k = targetSpan > 0
-      ? Math.max(4.5, Math.min(13, (SIZE * 0.35) / targetSpan))
+      ? Math.max(2.2, Math.min(13, (SIZE * 0.35) / targetSpan))
       : Math.max(6, Math.min(9, viewRef.current.k * 1.3));
     setView({ k, x: SIZE / 2 - cx * k, y: SIZE * focusPosition - cy * k });
   }, [focus?.nonce, focusPosition, geometry]);
@@ -340,6 +365,57 @@ export function MapView({
               <stop offset="100%" stopColor="#ff5edb" />
             </linearGradient>
           )}
+          {merge && (() => {
+            const origin = geometry.centroidById.get(merge.centerId);
+            if (!origin) return null;
+            return (
+              <clipPath id={`invasion-clip-${merge.nonce}`}>
+                <circle
+                  className="invasion-sweep-circle"
+                  cx={origin.x}
+                  cy={origin.y}
+                  r={0}
+                />
+              </clipPath>
+            );
+          })()}
+          {empirePatterns?.map((emp) => (
+            <pattern
+              key={`pat-${emp.id}`}
+              id={`empire-pat-${emp.id}`}
+              width="14"
+              height="14"
+              patternUnits="userSpaceOnUse"
+              patternTransform="rotate(35)"
+            >
+              <rect width="14" height="14" fill={emp.color} />
+              <rect width="7" height="14" fill={emp.secondaryColor ?? '#ffffff'} fillOpacity={emp.secondaryColor ? 0.85 : 0.14} />
+            </pattern>
+          ))}
+          {empireCoats?.map((emp) => (
+            <clipPath key={`emp-coat-clip-${emp.id}`} id={`emp-coat-clip-${emp.id}`}>
+              {emp.territoryIds.map((tid) => {
+                const d = geometry.pathById.get(tid);
+                return d ? <path key={tid} d={d} /> : null;
+              })}
+            </clipPath>
+          ))}
+          {attackerBorderIds && attackerBorderIds.length > 0 && (
+            <clipPath id="attacker-inner-clip">
+              {attackerBorderIds.map((tid) => {
+                const d = geometry.pathById.get(tid);
+                return d ? <path key={tid} d={d} /> : null;
+              })}
+            </clipPath>
+          )}
+          {defenderBorderIds && defenderBorderIds.length > 0 && (
+            <clipPath id="defender-inner-clip">
+              {defenderBorderIds.map((tid) => {
+                const d = geometry.pathById.get(tid);
+                return d ? <path key={tid} d={d} /> : null;
+              })}
+            </clipPath>
+          )}
         </defs>
 
         <rect width={SIZE} height={SIZE} fill={backgroundFill} />
@@ -376,12 +452,14 @@ export function MapView({
             const absorbedDuringMerge = merge?.loserIds.has(muni.id) ?? false;
             const losingDuringMerge = merge?.loserIds.has(muni.id) ?? false;
             const isTargetCandidate = attackable?.has(muni.id) ?? false;
+            const inCombat =
+              muni.id === attackerId ||
+              muni.id === selectedId ||
+              Boolean(attackerBorderIds?.includes(muni.id)) ||
+              Boolean(defenderBorderIds?.includes(muni.id)) ||
+              Boolean(merge?.mergeIds?.has(muni.id));
             if (isTargetCandidate) classes.push('attackable', 'target-candidate');
-            else if (
-              dimUnavailable &&
-              muni.id !== attackerId &&
-              muni.id !== selectedId
-            ) {
+            else if (dimUnavailable && !inCombat) {
               classes.push('locked-out');
             }
             if (selectedId === muni.id) classes.push('selected');
@@ -427,10 +505,56 @@ export function MapView({
               d={borderPaths}
               fill="none"
               stroke="rgba(7, 12, 24, 0.96)"
-              strokeWidth={0.55}
+              strokeWidth={0.75}
               vectorEffect="non-scaling-stroke"
               pointerEvents="none"
             />
+          )}
+          {!merge && attackerOuterPath && (
+            <g pointerEvents="none" clipPath="url(#attacker-inner-clip)" style={{ filter: 'drop-shadow(0 0 6px rgba(239, 68, 68, 0.9))' }}>
+              <path
+                d={attackerOuterPath}
+                fill="none"
+                stroke="#ef4444"
+                strokeOpacity={0.7}
+                strokeWidth={9}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                vectorEffect="non-scaling-stroke"
+              />
+              <path
+                d={attackerOuterPath}
+                fill="none"
+                stroke="#ff2e55"
+                strokeWidth={4}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                vectorEffect="non-scaling-stroke"
+              />
+            </g>
+          )}
+          {!merge && defenderOuterPath && (
+            <g pointerEvents="none" clipPath="url(#defender-inner-clip)" style={{ filter: 'drop-shadow(0 0 6px rgba(56, 189, 248, 0.9))' }}>
+              <path
+                d={defenderOuterPath}
+                fill="none"
+                stroke="#3b82f6"
+                strokeOpacity={0.7}
+                strokeWidth={9}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                vectorEffect="non-scaling-stroke"
+              />
+              <path
+                d={defenderOuterPath}
+                fill="none"
+                stroke="#38bdf8"
+                strokeWidth={4}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                vectorEffect="non-scaling-stroke"
+              />
+            </g>
           )}
 
           {glowPaths && (
@@ -492,6 +616,92 @@ export function MapView({
             const endY = from.y - (endDy / endDistance) * headLength;
             const route = `M ${center.x} ${center.y} Q ${controlX} ${controlY} ${endX} ${endY}`;
             return null;
+          })()}
+          {empireCoats?.map((emp) => {
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            for (const tid of emp.territoryIds) {
+              const el = svgRef.current?.querySelector(`path[data-id="${tid}"]`) as SVGGraphicsElement | null;
+              const b = el?.getBBox();
+              if (b && b.width > 0 && b.height > 0) {
+                minX = Math.min(minX, b.x);
+                minY = Math.min(minY, b.y);
+                maxX = Math.max(maxX, b.x + b.width);
+                maxY = Math.max(maxY, b.y + b.height);
+              }
+            }
+            if (!Number.isFinite(minX)) return null;
+            const isCombatEmpire =
+              emp.territoryIds.some((tid) =>
+                attackerBorderIds?.includes(tid) ||
+                defenderBorderIds?.includes(tid) ||
+                attackable?.has(tid)
+              ) ||
+              Boolean(merge && emp.territoryIds.some((tid) => merge.mergeIds?.has(tid)));
+            return (
+              <image
+                key={`emp-coat-img-${emp.id}`}
+                href={emp.coatUrl}
+                x={minX}
+                y={minY}
+                width={maxX - minX}
+                height={maxY - minY}
+                preserveAspectRatio="xMidYMid meet"
+                clipPath={`url(#emp-coat-clip-${emp.id})`}
+                opacity={dimUnavailable && !isCombatEmpire ? 0.22 : 0.92}
+                pointerEvents="none"
+              />
+            );
+          })}
+          {merge && merge.loserIds.size > 0 && (() => {
+            const origin = geometry.centroidById.get(merge.centerId);
+            return (
+              <g pointerEvents="none">
+                <g clipPath={`url(#invasion-clip-${merge.nonce})`}>
+                  {[...merge.loserIds].map((id) => {
+                    const d = geometry.pathById.get(id);
+                    if (!d) return null;
+                    return (
+                      <path
+                        key={`inv-${id}`}
+                        d={d}
+                        fill={merge.color}
+                        fillOpacity={0.96}
+                      />
+                    );
+                  })}
+                  {[...merge.loserIds].map((id) => {
+                    const d = geometry.pathById.get(id);
+                    if (!d) return null;
+                    return (
+                      <path
+                        key={`inv-tint-${id}`}
+                        d={d}
+                        fill="url(#mergeConcert)"
+                        fillOpacity={0.28}
+                      />
+                    );
+                  })}
+                </g>
+                {origin && (
+                  <>
+                    <circle
+                      key={`shock-glow-${merge.nonce}`}
+                      className="invasion-shockwave-glow"
+                      cx={origin.x}
+                      cy={origin.y}
+                      r={0}
+                    />
+                    <circle
+                      key={`shock-${merge.nonce}`}
+                      className="invasion-shockwave-ring"
+                      cx={origin.x}
+                      cy={origin.y}
+                      r={0}
+                    />
+                  </>
+                )}
+              </g>
+            );
           })()}
         </g>
 

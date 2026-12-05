@@ -96,6 +96,30 @@ export function SimulationScreen({
   const [log, setLog] = useState<SimLog[]>([]);
   const [winner, setWinner] = useState<Faction | null>(null);
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [recordingMode, setRecordingMode] = useState(false);
+  const [doubleConquest, setDoubleConquest] = useState<{
+    status: 'flipping' | 'win' | 'lose';
+    winnerName: string;
+    extraName?: string;
+  } | null>(null);
+  const doubleConquestTurnRef = useRef<{ turn: number; battleIdx: number }>({ turn: -1, battleIdx: 0 });
+  const [coats, setCoats] = useState<Record<string, string>>({});
+  const coatsRef = useRef<Record<string, string>>({});
+  const [coatColors, setCoatColors] = useState<Record<string, [string, string]>>({});
+
+  useEffect(() => {
+    fetch('/data/coats.json')
+      .then((res) => (res.ok ? res.json() : {}))
+      .then((map: Record<string, string>) => {
+        coatsRef.current = map;
+        setCoats(map);
+      })
+      .catch(() => {});
+    fetch('/data/coatColors.json')
+      .then((res) => (res.ok ? res.json() : {}))
+      .then((map: Record<string, [string, string]>) => setCoatColors(map))
+      .catch(() => {});
+  }, []);
   const [focus, setFocus] = useState<{ id: string; otherId?: string; nonce: number } | null>(null);
   const [flash, setFlash] = useState<Set<string>>(new Set());
   const [version, force] = useReducer((value: number) => value + 1, 0);
@@ -281,9 +305,20 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
         setDisplayTurnBattle(nextTurnBattle);
         setDisplayTurnNumber(nextTurnNumber);
         setTurnIntroVisible(true);
-        await sleep(1250 / speedRef.current);
-        if (token !== runTokenRef.current) return;
-        setTurnIntroVisible(false);
+        for (const f of eng.factions.values()) {
+          if (!f.independent && f.territories.size > 1 && coatsRef.current[f.capitalId]) {
+            new Image().src = coatsRef.current[f.capitalId];
+          }
+        }
+        if (nextTurnBattle === 1) {
+          await sleep(1250 / speedRef.current);
+          if (token !== runTokenRef.current) return;
+          setTurnIntroVisible(false);
+        } else {
+          window.setTimeout(() => {
+            if (token === runTokenRef.current) setTurnIntroVisible(false);
+          }, 1250 / speedRef.current);
+        }
 
         setBattle(null);
         setMergeHudHidden(false);
@@ -305,11 +340,20 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
         );
         const attackerCandidates = selectableAttackers.length ? selectableAttackers : munis;
         const drawSteps = Math.min(24, Math.max(12, munis.length));
+        const attackerDrawList = Array.from({ length: drawSteps }, () =>
+          attackerCandidates[Math.floor(Math.random() * attackerCandidates.length)]
+        );
+        for (const m of attackerDrawList) {
+          const f = eng.factionOf(m.id);
+          const url = coatsRef.current[f && !f.independent ? f.capitalId : m.id];
+          if (url) new Image().src = url;
+        }
+        if (coatsRef.current[pick.attackerId]) new Image().src = coatsRef.current[pick.attackerId];
         setRollingComplete(false);
         setResultReady(false);
-        for (let i = 0; i < drawSteps; i++) {
+        for (let i = 0; i < attackerDrawList.length; i++) {
           if (token !== runTokenRef.current) return;
-          const random = attackerCandidates[Math.floor(Math.random() * attackerCandidates.length)];
+          const random = attackerDrawList[i];
           const randomFaction = eng.factionOf(random.id);
           setCycle({ id: random.id, name: randomFaction && !randomFaction.independent ? randomFaction.name : random.name });
           setAttackerId(random.id);
@@ -329,15 +373,31 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
 
         const frontier = eng.frontier(pick.attackerId).map((pair) => pair.to);
         const candidates = [...new Set(frontier)];
+        const allTargetTerritories = new Set<string>();
+        for (const cid of candidates) {
+          const cf = eng.factionOf(cid);
+          if (cf) {
+            for (const tid of cf.territories) allTargetTerritories.add(tid);
+          } else {
+            allTargetTerritories.add(cid);
+          }
+        }
         setPhase('target');
         phaseRef.current = 'target';
-        setTargetIds(new Set(candidates));
+        setTargetIds(allTargetTerritories);
         if (candidates.length > 1) {
-          for (let i = 0; i < 12; i++) {
+          const defenderDrawList = Array.from({ length: 12 }, () =>
+            candidates[Math.floor(Math.random() * candidates.length)] ?? pick.to
+          );
+          for (const rid of defenderDrawList) {
+            const rf = eng.factionOf(rid);
+            const url = coatsRef.current[rf && !rf.independent ? rf.capitalId : rid];
+            if (url) new Image().src = url;
+          }
+          if (coatsRef.current[pick.to]) new Image().src = coatsRef.current[pick.to];
+          for (let i = 0; i < defenderDrawList.length; i++) {
             if (token !== runTokenRef.current) return;
-            const randomId =
-              candidates[Math.floor(Math.random() * candidates.length)] ??
-              pick.to;
+            const randomId = defenderDrawList[i];
             const randomMuni = dataRef.current.byId.get(randomId);
             const randomFaction = eng.factionOf(randomId);
             setCycle({ id: randomId, name: (randomFaction && !randomFaction.independent ? randomFaction.name : randomMuni?.name) ?? '' });
@@ -402,12 +462,14 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
             color: attackerColor,
             munis: attackerFaction.territories.size,
             population: attackerFaction.population,
+            coatUrl: coatsRef.current[attackerFaction.capitalId],
           },
           defender: {
             name: defenderFaction.name,
             color: defenderColor,
             munis: defenderFaction.territories.size,
             population: defenderFaction.population,
+            coatUrl: coatsRef.current[defenderFaction.capitalId],
           },
           aDice: result.aDice,
           dDice: result.dDice,
@@ -445,6 +507,10 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
           tieBreakOrder.push(['a']);
         }
 
+        const isBigBattle =
+          attackerFaction.territories.size >= 5 ||
+          defenderFaction.territories.size >= 5 ||
+          result.aDice.length > baseDiceA;
         const diceRollStart = rollingTick;
         let rollIndex = 0;
         const animateDice = async (diceOrder: Array<'a' | 'd'>) => {
@@ -452,23 +518,25 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
             if (token !== runTokenRef.current) return false;
             setRevealed(rollIndex + 1);
             const isPhaseFinalDie = i === diceOrder.length - 1;
-            const tickCount = isPhaseFinalDie ? 14 : 9;
+            const tickCount = isPhaseFinalDie ? (isBigBattle ? 14 : 11) : (isBigBattle ? 9 : 7);
             for (let tick = 0; tick < tickCount; tick++) {
               if (token !== runTokenRef.current) return false;
               if (tick % 2 === 0 || tick === tickCount - 1) playSound('dice');
               setRollingTick(diceRollStart + tick + rollIndex * tickCount);
               const progress = (tick + 1) / tickCount;
               const tickDuration = isPhaseFinalDie
-                ? (44 + progress ** 2 * 190) / speedRef.current
-                : 120 / speedRef.current;
+                ? ((isBigBattle ? 44 : 30) + progress ** 2 * (isBigBattle ? 190 : 135)) / speedRef.current
+                : (isBigBattle ? 120 : 100) / speedRef.current;
               await sleep(tickDuration);
             }
             if (isPhaseFinalDie) {
               setSettlingLastDie(true);
+              playSound('select');
               await sleep(380);
               setSettlingLastDie(false);
             }
             playSound('diceStop');
+            if (isPhaseFinalDie) playSound('drawTick');
             rollIndex++;
             if (!isPhaseFinalDie) await sleep(180 / speedRef.current);
           }
@@ -535,6 +603,7 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
         const winnerName = resultWinnerName;
         const loserName = resultLoserName;
         if (!winnerBefore.color) winnerBefore.color = winnerColorBefore;
+        if (winnerBefore.independent) winnerBefore.independent = false;
         if (!loserBefore.color) loserBefore.color = loserColor;
         const winnerConquests = conqueredNamesRef.current.get(winnerId) ?? new Set<string>();
         const conqueredName = dataRef.current.byId.get(absorbedId)?.name;
@@ -559,7 +628,7 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
           await sleep(invasionStepMs);
         }
         if (token !== runTokenRef.current) return;
-        eng.conquerTerritory(winnerId, loserId, absorbedId);
+        eng.absorb(winnerId, loserId);
         const winnerAfter = eng.factions.get(winnerId);
         const winnerColor =
           winnerAfter?.color ??
@@ -595,17 +664,136 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
         force();
         const savedAfterBattle = saveSnapshot(eng);
 
-        await sleep(Math.max(0, 2200 - (performance.now() - mergeStartedAt)));
+        await sleep(Math.max(0, 2000 - (performance.now() - mergeStartedAt)));
         setMergeHudHidden(true);
-        await sleep(Math.max(0, 3200 - (performance.now() - mergeStartedAt)));
         if (token !== runTokenRef.current) return;
         setMerge(null);
         setAttackerId(null);
         setTargetId(null);
         setFlash(new Set());
         if (flashTimeout.current) window.clearTimeout(flashTimeout.current);
-        setFitRequest((current) => current + 1);
         setCycle(null);
+
+        const currentTurn = Math.floor((battlesRef.current - 1) / 3);
+        const turnBattleIdx = (battlesRef.current - 1) % 3;
+        if (doubleConquestTurnRef.current.turn !== currentTurn) {
+          doubleConquestTurnRef.current = {
+            turn: currentTurn,
+            battleIdx: Math.floor(Math.random() * 3),
+          };
+        }
+        const shouldTriggerDouble =
+          (turnBattleIdx === doubleConquestTurnRef.current.battleIdx ||
+            (turnBattleIdx === 2 && doubleConquestTurnRef.current.battleIdx >= 0)) &&
+          eng.frontier(winnerId).length > 0;
+        if (shouldTriggerDouble) {
+          doubleConquestTurnRef.current.battleIdx = -1;
+          setDoubleConquest({ status: 'flipping', winnerName: absorbedWinnerName });
+          playSound('dice');
+          await sleep(360 / speedRef.current);
+          if (token !== runTokenRef.current) return;
+          playSound('drawTick');
+          await sleep(360 / speedRef.current);
+          if (token !== runTokenRef.current) return;
+          playSound('dice');
+          await sleep(360 / speedRef.current);
+          if (token !== runTokenRef.current) return;
+          playSound('drawTick');
+          await sleep(360 / speedRef.current);
+          if (token !== runTokenRef.current) return;
+          playSound('dice');
+          await sleep(360 / speedRef.current);
+          if (token !== runTokenRef.current) return;
+
+          const coinWin = Math.random() < 0.5;
+          const extraFrontier = eng.frontier(winnerId);
+          if (coinWin && extraFrontier.length > 0) {
+            const extraPick = extraFrontier[Math.floor(Math.random() * extraFrontier.length)];
+            const extraFaction = eng.factionOf(extraPick.to);
+            const extraName = extraFaction?.name ?? dataRef.current.byId.get(extraPick.to)?.name ?? '';
+            playSound('select');
+            setDoubleConquest({ status: 'win', winnerName: absorbedWinnerName, extraName });
+            await sleep(1600 / speedRef.current);
+            if (token !== runTokenRef.current) return;
+            setDoubleConquest(null);
+
+            const extraCandidates = [...new Set(extraFrontier.map((p) => p.to))];
+            setAttackerId(extraPick.from);
+            setPhase('target');
+            phaseRef.current = 'target';
+            setTargetIds(new Set(extraCandidates));
+            setFocus({ id: extraPick.from, nonce: ++nonceRef.current });
+            if (extraCandidates.length > 1) {
+              for (let i = 0; i < 6; i++) {
+                if (token !== runTokenRef.current) return;
+                const rid = extraCandidates[Math.floor(Math.random() * extraCandidates.length)] ?? extraPick.to;
+                const rf = eng.factionOf(rid);
+                setCycle({ id: rid, name: rf?.name ?? dataRef.current.byId.get(rid)?.name ?? '' });
+                setTargetId(rid);
+                playSound('drawTick');
+                await sleep((40 + (i / 5) * 90) / speedRef.current);
+              }
+            }
+            if (token !== runTokenRef.current) return;
+            setCycle({ id: extraPick.to, name: extraName });
+            setTargetId(extraPick.to);
+            setFocus({ id: extraPick.to, otherId: extraPick.from, nonce: ++nonceRef.current });
+            setDoubleConquest({ status: 'win', winnerName: absorbedWinnerName, extraName });
+            playSound('select');
+            await sleep(220 / speedRef.current);
+            if (token !== runTokenRef.current) return;
+
+            if (extraFaction) {
+              const extraLoserIds = new Set(extraFaction.territories);
+              const extraColor = extraFaction.color ?? '#3b82f6';
+              const extraMergedIds = new Set([...(eng.factions.get(winnerId)?.territories ?? []), ...extraLoserIds]);
+              setPhase('merge');
+              phaseRef.current = 'merge';
+              setMerge({
+                centerId: extraPick.from,
+                fromId: extraPick.to,
+                loserIds: extraLoserIds,
+                mergeIds: extraMergedIds,
+                loserColor: extraColor,
+                color: winnerColor,
+                nonce: ++nonceRef.current,
+                glowing: true,
+              });
+              eng.absorb(winnerId, extraFaction.id);
+              playSound('merge');
+              conquestCountsRef.current.set(
+                winnerCapitalId,
+                (conquestCountsRef.current.get(winnerCapitalId) ?? 0) + extraLoserIds.size
+              );
+              setConquestVersion((v) => v + 1);
+              logSeq.current += 1;
+              const extraText = lang === 'es'
+                ? `🪙 ¡Conquista doble! ${absorbedWinnerName} conquista ${extraName}`
+                : `🪙 Conquesta doble! ${absorbedWinnerName} conquereix ${extraName}`;
+              const nextExtraLog = [{ id: logSeq.current, text: extraText, color: winnerColor }, ...logRef.current].slice(0, 6);
+              logRef.current = nextExtraLog;
+              setLog(nextExtraLog);
+              force();
+              saveSnapshot(eng);
+              setDoubleConquest({ status: 'win', winnerName: absorbedWinnerName, extraName });
+              await sleep(2800 / speedRef.current);
+              if (token !== runTokenRef.current) return;
+              setDoubleConquest(null);
+              setMerge(null);
+              setAttackerId(null);
+              setTargetId(null);
+              setTargetIds(new Set());
+              setCycle(null);
+            }
+          } else {
+            playSound('diceStop');
+            setDoubleConquest({ status: 'lose', winnerName: absorbedWinnerName });
+            await sleep(1600 / speedRef.current);
+            if (token !== runTokenRef.current) return;
+            setDoubleConquest(null);
+          }
+        }
+        setFitRequest((current) => current + 1);
         if (battlesRef.current % 3 === 0) {
           setTurnSummaryOpen(true);
           setEpisodeOutroOpen(true);
@@ -627,6 +815,18 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
 
   useEffect(() => {
     if (!introAction) return;
+    if (introAction === 'continue' && selectedSaveId) {
+      const saved = readSimulationGame(selectedSaveId);
+      if (saved) {
+        const tempEngine = new ConquestEngine(dataRef.current.munis, 1);
+        tempEngine.restoreState(saved.save.engine);
+        for (const f of tempEngine.factions.values()) {
+          if (!f.independent && f.territories.size > 1 && coatsRef.current[f.capitalId]) {
+            new Image().src = coatsRef.current[f.capitalId];
+          }
+        }
+      }
+    }
     const timer = window.setTimeout(() => {
       if (introAction === 'continue' && selectedSaveId) {
         const saved = readSimulationGame(selectedSaveId);
@@ -685,16 +885,18 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
 
   const colorOf = useCallback(
     (id: string) => {
-      if (phase === 'select' || phase === 'target' || phase === 'roll') {
-        if (id === attackerId) return '#ef4444';
-        if (id === targetId) return '#3b82f6';
-      }
       const faction = engine.factionOf(id);
-      if (faction && !faction.independent && faction.color) return faction.color;
+      const targetIdForCoat = faction && !faction.independent ? faction.capitalId : id;
+      if (coatColors[targetIdForCoat]) {
+        return `url(#empire-pat-${targetIdForCoat})`;
+      }
+      if (faction && !faction.independent && faction.color) {
+        return faction.color;
+      }
       const muni = data.byId.get(id);
       return muni ? comarcaColor(muni.comarcaCode, muni.id) : '#253049';
     },
-    [attackerId, battles, data.byId, engine, phase, targetId]
+    [battles, coatColors, data.byId, engine]
   );
 
   const isConquestWave = useCallback(
@@ -727,6 +929,7 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
       conquests: faction.territories.size - 1,
       population: faction.population,
       color: faction.color ?? colorOf(faction.capitalId),
+      coatUrl: coats[faction.capitalId],
     }));
 
   const maxTerritories = ranking[0]?.territories.size ?? 1;
@@ -767,6 +970,7 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
               </div>
               <span className="sim-intro-title-turn">EPISODI {fmtNum(introTurnNumber)}</span>
               <h2>{t('simIntroHook')}</h2>
+              <p className="sim-tiktok-cta">{lang === 'es' ? '¡Comenta tu pueblo! 👇' : 'Comenta el teu poble! 👇'}</p>
               <div className="sim-intro-progress" aria-hidden="true">
                 <i><b /></i>
               </div>
@@ -1004,6 +1208,28 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
             onSelect={(id) => setFocus({ id, nonce: Date.now() })}
             onHover={handleHover}
             focus={focus}
+            empirePatterns={Object.entries(coatColors).map(([id, pair]) => ({
+              id,
+              color: pair[0],
+              secondaryColor: pair[1],
+            }))}
+            empireCoats={ranking
+              .filter((f) => f.territories.size > 1 && Boolean(coats[f.capitalId]))
+              .map((f) => ({
+                id: f.id,
+                coatUrl: coats[f.capitalId],
+                territoryIds: [...f.territories],
+              }))}
+            attackerBorderIds={
+              (phase === 'select' || phase === 'target' || phase === 'roll') && attackerId
+                ? [...(engine.factionOf(attackerId)?.territories ?? [attackerId])]
+                : undefined
+            }
+            defenderBorderIds={
+              (phase === 'select' || phase === 'target' || phase === 'roll') && targetId
+                ? [...(engine.factionOf(targetId)?.territories ?? [targetId])]
+                : undefined
+            }
             focusPosition={0.24}
             fitRequest={fitRequest}
             locked
@@ -1034,12 +1260,14 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
             attackerPreview={attackerId ? (() => {
               const m = data.byId.get(attackerId);
               const f = engine.factionOf(attackerId);
-              return m ? { name: f && !f.independent ? f.name : m.name, population: f ? f.population : m.population } : null;
+              const capId = f?.capitalId ?? attackerId;
+              return m ? { name: f && !f.independent ? f.name : m.name, population: f ? f.population : m.population, coatUrl: coats[capId] } : null;
             })() : null}
             defenderPreview={targetId ? (() => {
               const m = data.byId.get(targetId);
               const f = engine.factionOf(targetId);
-              return m ? { name: f && !f.independent ? f.name : m.name, population: f ? f.population : m.population } : null;
+              const capId = f?.capitalId ?? targetId;
+              return m ? { name: f && !f.independent ? f.name : m.name, population: f ? f.population : m.population, coatUrl: coats[capId] } : null;
             })() : null}
           />}
 
@@ -1053,6 +1281,39 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
               {t('legendRival')}
             </span>
           </div>
+
+          {doubleConquest && !merge && phase !== 'target' && (
+            <div className="sim-double-overlay" aria-live="polite">
+              <div className={`sim-double-card ${doubleConquest.status}`}>
+                <span className="sim-double-eyebrow">
+                  {lang === 'es' ? 'EVENTO DE EPISODIO' : "ESDEVENIMENT D'EPISODI"}
+                </span>
+                <h3>{lang === 'es' ? '¿Conquista doble?' : 'Conquesta doble?'}</h3>
+                <div className={`sim-coin-stage ${doubleConquest.status}`}>
+                  <div className="sim-coin-3d">
+                    <div className="sim-coin-face front">✓</div>
+                    <div className="sim-coin-face back">✕</div>
+                  </div>
+                </div>
+                <strong className="sim-double-result">
+                  {doubleConquest.status === 'flipping'
+                    ? (lang === 'es'
+                        ? `¿Conquistará ${doubleConquest.winnerName} otro territorio?`
+                        : `Conquerirà ${doubleConquest.winnerName} un altre territori?`)
+                    : doubleConquest.status === 'win'
+                      ? (lang === 'es' ? '¡CARA! · ¡Conquista doble!' : 'CARA! · Conquesta doble!')
+                      : (lang === 'es' ? 'Cruz · Sin conquista extra' : 'Creu · Sense conquesta extra')}
+                </strong>
+              </div>
+            </div>
+          )}
+          {doubleConquest?.status === 'win' && merge && doubleConquest.extraName && (
+            <div className="sim-double-merge-banner" aria-live="polite">
+              🪙 {lang === 'es'
+                ? `${doubleConquest.extraName} ha sido conquistado por ${doubleConquest.winnerName} por conquista doble`
+                : `${doubleConquest.extraName} ha estat conquerit per ${doubleConquest.winnerName} per conquesta doble`}
+            </div>
+          )}
 
           {turnSummaryOpen && (
             <>
@@ -1070,6 +1331,13 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
 
               </div>
               {episodeOutroOpen && <p className="sim-episode-follow">{t('simEpisodeFollow')}</p>}
+              {episodeOutroOpen && (
+                <p className="sim-tiktok-cta">
+                  {lang === 'es'
+                    ? `¡Comenta tu pueblo para el Episodio ${fmtNum(Math.floor(battles / 3) + 1)}! 👇`
+                    : `Comenta el teu poble per l'Episodi ${fmtNum(Math.floor(battles / 3) + 1)}! 👇`}
+                </p>
+              )}
               {topMunicipalities.length > 0 && <span className="sim-episode-ranking-label">{lang === 'es' ? 'MUNICIPIOS CON MÁS CONQUISTAS' : 'MUNICIPIS AMB MÉS CONQUESTES'}</span>}
               {topMunicipalities.length > 0 ? (
                 <ol className="turn-summary-list">
