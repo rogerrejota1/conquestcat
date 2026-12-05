@@ -511,13 +511,13 @@ export function MapView({
             />
           )}
           {!merge && attackerOuterPath && (
-            <g pointerEvents="none" clipPath="url(#attacker-inner-clip)" style={{ filter: 'drop-shadow(0 0 6px rgba(239, 68, 68, 0.9))' }}>
+            <g pointerEvents="none" clipPath="url(#attacker-inner-clip)" style={{ filter: 'drop-shadow(0 0 10px rgba(255, 107, 107, 1))' }}>
               <path
                 d={attackerOuterPath}
                 fill="none"
-                stroke="#ef4444"
-                strokeOpacity={0.7}
-                strokeWidth={9}
+                stroke="#ff6b6b"
+                strokeOpacity={0.9}
+                strokeWidth={10}
                 strokeLinejoin="round"
                 strokeLinecap="round"
                 vectorEffect="non-scaling-stroke"
@@ -525,8 +525,8 @@ export function MapView({
               <path
                 d={attackerOuterPath}
                 fill="none"
-                stroke="#ff2e55"
-                strokeWidth={4}
+                stroke="#ff8a8a"
+                strokeWidth={5}
                 strokeLinejoin="round"
                 strokeLinecap="round"
                 vectorEffect="non-scaling-stroke"
@@ -534,13 +534,13 @@ export function MapView({
             </g>
           )}
           {!merge && defenderOuterPath && (
-            <g pointerEvents="none" clipPath="url(#defender-inner-clip)" style={{ filter: 'drop-shadow(0 0 6px rgba(56, 189, 248, 0.9))' }}>
+            <g pointerEvents="none" clipPath="url(#defender-inner-clip)" style={{ filter: 'drop-shadow(0 0 10px rgba(96, 165, 250, 1))' }}>
               <path
                 d={defenderOuterPath}
                 fill="none"
-                stroke="#3b82f6"
-                strokeOpacity={0.7}
-                strokeWidth={9}
+                stroke="#60a5fa"
+                strokeOpacity={0.9}
+                strokeWidth={10}
                 strokeLinejoin="round"
                 strokeLinecap="round"
                 vectorEffect="non-scaling-stroke"
@@ -548,8 +548,8 @@ export function MapView({
               <path
                 d={defenderOuterPath}
                 fill="none"
-                stroke="#38bdf8"
-                strokeWidth={4}
+                stroke="#93c5fd"
+                strokeWidth={5}
                 strokeLinejoin="round"
                 strokeLinecap="round"
                 vectorEffect="non-scaling-stroke"

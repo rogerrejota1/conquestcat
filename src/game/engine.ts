@@ -117,13 +117,13 @@ const hashString = (s: string): number => {
   return h >>> 0;
 };
 
-/** Color muted per comarca, amb una mica de variació per municipi. */
+/** Color per comarca, més brillant i amigable a la vista. */
 export function comarcaColor(comarcaCode: string, id = ''): string {
   const n = Number.parseInt(comarcaCode, 10);
   const base = Number.isFinite(n) ? n : hashString(comarcaCode) % 43;
   const hue = (base * 47 + 13) % 360;
-  const light = 25 + (hashString(id || comarcaCode) % 10);
-  return `hsl(${hue} 27% ${light}%)`;
+  const light = 35 + (hashString(id || comarcaCode) % 20);
+  return `hsl(${hue} 35% ${light}%)`;
 }
 
 export class ConquestEngine {

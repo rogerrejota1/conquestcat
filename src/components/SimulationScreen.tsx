@@ -305,21 +305,7 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
         const nextTurnNumber = Math.floor((nextBattleNumber - 1) / 3) + 1;
         setDisplayTurnBattle(nextTurnBattle);
         setDisplayTurnNumber(nextTurnNumber);
-        setTurnIntroVisible(true);
-        for (const f of eng.factions.values()) {
-          if (!f.independent && f.territories.size > 1 && coatsRef.current[f.capitalId]) {
-            new Image().src = coatsRef.current[f.capitalId];
-          }
-        }
-        if (nextTurnBattle === 1) {
-          await sleep(1250 / speedRef.current);
-          if (token !== runTokenRef.current) return;
-          setTurnIntroVisible(false);
-        } else {
-          window.setTimeout(() => {
-            if (token === runTokenRef.current) setTurnIntroVisible(false);
-          }, 1250 / speedRef.current);
-        }
+        setTurnIntroVisible(false);
 
         setBattle(null);
         setMergeHudHidden(false);
@@ -861,12 +847,8 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
       }
       setIntroAction(null);
       setSessionStarted(true);
-      setBattleHookVisible(true);
-      window.setTimeout(() => {
-        setBattleHookVisible(false);
-        startLoop();
-      }, 2000);
-    }, 100);
+      startLoop();
+    }, 1600);
     return () => window.clearTimeout(timer);
   }, [force, introAction, selectedSaveId, startLoop]);
 
@@ -892,7 +874,8 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
     (id: string) => {
       const faction = engine.factionOf(id);
       const targetIdForCoat = faction && !faction.independent ? faction.capitalId : id;
-      if (coatColors[targetIdForCoat]) {
+      // Solo aplicar escudo/patrón de imperio si NO es independiente (es un imperio real con >1 territorio)
+      if (faction && !faction.independent && coatColors[targetIdForCoat]) {
         return `url(#empire-pat-${targetIdForCoat})`;
       }
       if (faction && !faction.independent && faction.color) {
@@ -960,25 +943,14 @@ const next = writeSimulationGame({ ...imported, updatedAt: Date.now() });
           </div>
           <main className="sim-start-screen sim-intro-screen">
             <section className="sim-intro-card">
-              <div className="sim-intro-scene" aria-hidden="true">
-                <div className="sim-intro-map-mark"><span /><span /><span /><span /><span /></div>
-                <span className="sim-intro-number" aria-label="Conquesta Catalunya">
-                  <span className="sim-intro-conquesta">CONQUESTA</span>
-                  <span className="sim-intro-catalunya">
-                    <span><span className="senyera-yellow">C</span><span className="senyera-red">A</span></span>
-                    <span><span className="senyera-yellow">T</span><span className="senyera-red">A</span></span>
-                    <span><span className="senyera-yellow">L</span><span className="senyera-red">U</span></span>
-                    <span><span className="senyera-yellow">N</span><span className="senyera-red">Y</span><span className="senyera-yellow">A</span></span>
-                  </span>
-                </span>
-                <span className="sim-intro-scanline" />
-              </div>
-              <span className="sim-intro-title-turn">EPISODI {fmtNum(introTurnNumber)}</span>
-              <h2>{t('simIntroHook')}</h2>
-              <p className="sim-tiktok-cta">{lang === 'es' ? '¡Comenta tu pueblo! 👇' : 'Comenta el teu poble! 👇'}</p>
+              <h2>
+                <span className="intro-line-left">{lang === 'es' ? '¿Qué municipio' : 'Quin municipi'}</span>
+                <span className="intro-line-right">{lang === 'es' ? 'reinará?' : 'regnarà?'}</span>
+              </h2>
               <div className="sim-intro-progress" aria-hidden="true">
                 <i><b /></i>
               </div>
+              <span className="sim-intro-title-turn">EPISODI {fmtNum(introTurnNumber)}</span>
             </section>
           </main>
         </div>
